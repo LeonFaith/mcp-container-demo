@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "containerized-network-tools": {
+      "command": "./connect-to-container.sh",
+      "args": [],
+      "env": {}
+    }
+  }
+}

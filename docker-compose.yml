@@ -1,0 +1,85 @@
+version: '3.8'
+
+services:
+  mcp-network-tools:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mcp-network-tools-server
+    restart: unless-stopped
+    
+    # Resource limits for security and performance
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          cpus: '0.5'
+        reservations:
+          memory: 64M
+          cpus: '0.25'
+    
+    # Environment variables
+    environment:
+      - MCP_SERVER_NAME=network-tools
+      - PYTHONUNBUFFERED=1
+      - LOG_LEVEL=INFO
+    
+    # Security settings
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=50m
+    
+    # Network settings - isolated network
+    networks:
+      - mcp-network
+    
+    # Health check
+    healthcheck:
+      test: ["CMD", "python3", "-c", "print('healthy')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    
+    # Logging configuration
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    
+    # Labels for organization
+    labels:
+      - "com.example.service=mcp-server"
+      - "com.example.type=network-tools"
+      - "com.example.version=1.0.0"
+
+  # Example: Multiple MCP servers can be managed together
+  mcp-database-tools:
+    image: postgres:15-alpine
+    container_name: mcp-database-server
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=mcp_tools
+      - POSTGRES_USER=mcpuser
+      - POSTGRES_PASSWORD=secure_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - mcp-network
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.5'
+
+networks:
+  mcp-network:
+    driver: bridge
+    name: mcp-isolated-network
+
+volumes:
+  postgres_data:
+    driver: local

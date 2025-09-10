@@ -1,0 +1,117 @@
+version: '3.8'
+
+services:
+  # Advanced Network MCP Server
+  network-mcp-advanced:
+    build:
+      context: .
+      dockerfile: Dockerfile.advanced
+    container_name: advanced-network-mcp
+    restart: unless-stopped
+    
+    # Enhanced capabilities for network tools
+    cap_add:
+      - NET_RAW  # For ping, traceroute
+      - NET_ADMIN # For advanced network operations
+    
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '1.0'
+    
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LOG_LEVEL=INFO
+    
+    networks:
+      - netops-network
+    
+    # Health check
+    healthcheck:
+      test: ["CMD", "python3", "/app/mcp-server.py", "--health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Network Monitoring Stack
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: netops-prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./config/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    networks:
+      - netops-network
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: netops-grafana
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=netops123
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./config/grafana-dashboards:/var/lib/grafana/dashboards
+    networks:
+      - netops-network
+
+  # SNMP Exporter for network device monitoring
+  snmp-exporter:
+    image: prom/snmp-exporter:latest
+    container_name: netops-snmp-exporter
+    restart: unless-stopped
+    ports:
+      - "9116:9116"
+    volumes:
+      - ./config/snmp.yml:/etc/snmp_exporter/snmp.yml
+    networks:
+      - netops-network
+
+  # Network Testing Tools Container
+  nettools:
+    image: nicolaka/netshoot
+    container_name: netops-toolbox
+    command: sleep infinity
+    restart: unless-stopped
+    networks:
+      - netops-network
+      - host-network  # For host network access when needed
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+
+  # iperf3 Server for bandwidth testing
+  iperf-server:
+    image: networkstatic/iperf3
+    container_name: netops-iperf-server
+    restart: unless-stopped
+    command: -s
+    ports:
+      - "5201:5201"
+    networks:
+      - netops-network
+
+networks:
+  netops-network:
+    driver: bridge
+    name: netops-isolated
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+  
+  host-network:
+    external: true
+    name: host
+
+volumes:
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
